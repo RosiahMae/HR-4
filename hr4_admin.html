@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HR Admin - Compensation & Intelligence</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Inter:wght@400;500;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; background-color: #f8f6f3; color: #4a332a; }
+        h1, h2, h3, .font-serif { font-family: 'Playfair Display', serif; }
+        
+        .view-pane { display: none; }
+        .view-pane.active { display: block; animation: fade 0.3s ease; }
+        @keyframes fade { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        
+        .tab-btn { border-bottom: 3px solid transparent; color: #8b6b5d; padding: 1rem 0; font-weight: 600; transition: all 0.2s; }
+        .tab-btn:hover { color: #5c4033; }
+        .tab-btn.active { color: #5c4033; border-bottom-color: #5c4033; }
+
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #e8dcd5; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #cda896; }
+
+        /* Toast Animation */
+        #toast-container { transition: transform 0.3s ease-out, opacity 0.3s ease-out; transform: translateY(100%); opacity: 0; }
+        #toast-container.show { transform: translateY(0); opacity: 1; }
+    </style>
+</head>
+<body class="selection:bg-[#f5e6de] selection:text-[#4a332a]">
+
+    <!-- GLOBAL TOAST NOTIFICATION -->
+    <div id="toast-container" class="fixed bottom-6 right-6 z-[100] flex items-center gap-3 px-5 py-4 rounded-xl shadow-2xl font-bold text-sm pointer-events-none">
+        <i id="toast-icon" data-lucide="check-circle" class="w-5 h-5"></i>
+        <span id="toast-msg">Action completed!</span>
+    </div>
+
+    <!-- GLOBAL CONFIRM MODAL -->
+    <div id="confirm-modal" class="fixed inset-0 bg-[#4a332a]/60 backdrop-blur-sm flex items-center justify-center p-4 hidden z-[100]">
+        <div class="bg-white rounded-3xl shadow-2xl w-full max-w-sm overflow-hidden border border-[#e8dcd5] text-center p-8">
+            <div class="bg-red-50 text-red-500 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4"><i data-lucide="alert-triangle" class="w-8 h-8"></i></div>
+            <h3 class="font-bold font-serif text-xl text-[#4a332a] mb-2" id="confirm-title">Are you sure?</h3>
+            <p class="text-gray-500 text-sm mb-8" id="confirm-msg">This action cannot be undone.</p>
+            <div class="flex gap-3">
+                <button onclick="closeConfirmModal()" class="flex-1 py-3 font-bold text-gray-600 hover:bg-[#fdf8f5] rounded-xl transition-colors border border-gray-200">Cancel</button>
+                <button id="confirm-btn-yes" class="flex-1 bg-red-600 text-white font-bold py-3 rounded-xl hover:bg-red-700 shadow-md transition-colors">Yes, Delete</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- AUTHENTICATION -->
+    <div id="auth-layout" class="min-h-screen flex items-center justify-center bg-[#fdf8f5] p-4">
+        <div class="bg-white p-10 rounded-3xl shadow-xl w-full max-w-md border border-[#e8dcd5]">
+            <div class="text-center mb-8">
+                <div class="w-16 h-16 bg-[#5c4033] text-white rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-md"><i data-lucide="pie-chart" class="w-8 h-8"></i></div>
+                <h1 class="text-2xl font-bold font-serif text-[#4a332a]">HR Intelligence</h1>
+                <p class="text-[#8b6b5d] text-sm mt-1">Compensation & Finance</p>
+            </div>
+            <div id="login-error" class="hidden bg-red-50 text-red-600 p-3 rounded-lg text-sm font-medium border border-red-200 mb-6 text-center"></div>
+            <form onsubmit="handleLogin(event)" class="space-y-4">
+                <input type="email" id="login-email" required class="w-full border border-[#e8dcd5] p-3.5 rounded-xl outline-none focus:border-[#5c4033] focus:ring-1 focus:ring-[#5c4033]" placeholder="admin@gweens.com">
+                <input type="password" id="login-pwd" required class="w-full border border-[#e8dcd5] p-3.5 rounded-xl outline-none focus:border-[#5c4033] focus:ring-1 focus:ring-[#5c4033]" placeholder="Password">
+                <button type="submit" id="btn-login" class="w-full bg-[#5c4033] text-white py-3.5 rounded-xl font-bold hover:bg-[#4a332a] shadow-md transition-colors mt-2">Log In</button>
+            </form>
+            <div class="mt-6 text-center"><button onclick="bypassLogin()" class="text-xs font-medium text-gray-400 hover:text-gray-600">Bypass for Preview</button></div>
+        </div>
+    </div>
+
+    <!-- MAIN APP -->
+    <div id="app-layout" class="hidden min-h-screen flex flex-col">
+        <!-- Top Nav -->
+        <header class="bg-[#4a332a] text-white shadow-md z-50">
+            <div class="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <i data-lucide="coffee" class="w-6 h-6 text-[#f5e6de]"></i>
+                    <span class="font-bold text-lg tracking-wide font-serif">Gween's <span class="text-[#cda896] font-sans text-sm tracking-widest ml-1">HR4</span></span>
+                </div>
+                <div class="flex items-center gap-6">
+                    <span class="text-sm font-medium text-[#e8dcd5] hidden md:block" id="admin-name">Finance Admin</span>
+                    <button onclick="location.reload()" class="bg-[#5c4033] p-2 rounded-lg text-[#f5e6de] hover:text-white hover:bg-[#3a2720] transition-colors"><i data-lucide="log-out" class="w-4 h-4"></i></button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Sub Nav (Tabs) -->
+        <div class="bg-white border-b border-[#e8dcd5] sticky top-0 z-40 shadow-sm overflow-x-auto">
+            <div class="max-w-7xl mx-auto px-6 flex gap-8 min-w-max">
+                <button onclick="switchTab('analytics')" id="tab-analytics" class="tab-btn active flex items-center gap-2"><i data-lucide="line-chart" class="w-4 h-4"></i> Dashboard</button>
+                <button onclick="switchTab('hcm')" id="tab-hcm" class="tab-btn flex items-center gap-2"><i data-lucide="users" class="w-4 h-4"></i> Core HCM</button>
+                <button onclick="switchTab('comp')" id="tab-comp" class="tab-btn flex items-center gap-2"><i data-lucide="bar-chart" class="w-4 h-4"></i> Comp Planning</button>
+                <button onclick="switchTab('payroll')" id="tab-payroll" class="tab-btn flex items-center gap-2"><i data-lucide="banknote" class="w-4 h-4"></i> Payroll Runs</button>
+                <button onclick="switchTab('benefits')" id="tab-benefits" class="tab-btn flex items-center gap-2"><i data-lucide="shield-plus" class="w-4 h-4"></i> HMO & Benefits</button>
+            </div>
+        </div>
+
+        <!-- Content Area -->
+        <main class="flex-1 max-w-7xl w-full mx-auto p-6 lg:p-8">
+            
+            <!-- 1. ANALYTICS -->
+            <section id="analytics-view" class="view-pane active">
+                <div class="flex justify-between items-end mb-8">
+                    <div>
+                        <h2 class="text-3xl font-bold font-serif text-[#4a332a]">Executive Summary</h2>
+                        <p class="text-gray-500 mt-1">Real-time overview of workforce financials.</p>
+                    </div>
+                    <button onclick="fetchData()" class="bg-white border border-[#e8dcd5] text-[#5c4033] px-4 py-2 rounded-lg hover:bg-[#fdf8f5] text-sm font-bold shadow-sm flex items-center gap-2"><i data-lucide="refresh-cw" class="w-4 h-4"></i> Sync</button>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+                    <div class="bg-white p-6 rounded-3xl border border-[#e8dcd5] shadow-sm flex items-center justify-between">
+                        <div><p class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-1">Active Headcount</p><h3 class="text-4xl font-bold text-[#4a332a]" id="a-headcount">0</h3></div>
+                        <div class="bg-[#fdf8f5] p-3 rounded-2xl text-[#8b6b5d]"><i data-lucide="users" class="w-8 h-8"></i></div>
+                    </div>
+                    <div class="bg-white p-6 rounded-3xl border border-[#e8dcd5] shadow-sm flex items-center justify-between">
+                        <div><p class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-1">Avg. Base Salary</p><h3 class="text-3xl font-bold text-[#5c4033]" id="a-avg">₱0</h3></div>
+                        <div class="bg-[#fdf8f5] p-3 rounded-2xl text-[#8b6b5d]"><i data-lucide="wallet" class="w-8 h-8"></i></div>
+                    </div>
+                    <div class="bg-gradient-to-r from-[#8b6b5d] to-[#5c4033] p-6 rounded-3xl shadow-md text-white relative overflow-hidden">
+                        <i data-lucide="trending-up" class="absolute -right-4 -bottom-4 w-32 h-32 opacity-10"></i>
+                        <div class="relative z-10"><p class="text-xs font-bold text-[#e8dcd5] uppercase tracking-wider mb-1">Monthly Labor Cost (Est)</p><h3 class="text-3xl font-bold" id="a-cost">₱0</h3><p class="text-[10px] text-[#f5e6de] mt-2 opacity-80">Includes base salaries + HMO premiums</p></div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                    <div class="bg-white p-8 rounded-3xl border border-[#e8dcd5] shadow-sm">
+                        <h4 class="font-bold text-[#4a332a] font-serif text-lg mb-6">Salary Distribution by Dept</h4>
+                        <div class="h-64 relative w-full flex items-center justify-center"><canvas id="deptChart"></canvas></div>
+                    </div>
+                    <div class="bg-white p-8 rounded-3xl border border-[#e8dcd5] shadow-sm">
+                        <h4 class="font-bold text-[#4a332a] font-serif text-lg mb-6">Payroll Cost Trend (YTD)</h4>
+                        <div class="h-64 flex items-center justify-center text-gray-400 bg-[#fdf8f5] rounded-2xl border border-dashed border-[#e8dcd5]">
+                            Run more payroll batches to generate trend data.
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 2. HCM -->
+            <section id="hcm-view" class="view-pane">
+                <div class="flex justify-between items-end mb-8">
+                    <div><h2 class="text-3xl font-serif font-bold text-[#4a332a]">Core HCM</h2><p class="text-gray-500 mt-1">Manage employee master records.</p></div>
+                    <button onclick="openEmpModal()" class="bg-[#5c4033] text-white px-5 py-2.5 rounded-xl text-sm font-bold shadow-md hover:bg-[#4a332a] flex items-center gap-2"><i data-lucide="user-plus" class="w-4 h-4"></i> New Hire</button>
+                </div>
+                <div class="bg-white rounded-3xl border border-[#e8dcd5] shadow-sm overflow-x-auto">
+                    <table class="w-full text-left text-sm">
+                        <thead class="bg-[#fdf8f5] text-gray-500 border-b border-[#e8dcd5]"><tr><th class="p-6">Employee Info</th><th class="p-6">Department</th><th class="p-6">Status</th><th class="p-6 text-right">Actions</th></tr></thead>
+                        <tbody id="hcm-table" class="divide-y divide-[#f0e4dd]"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- 3. COMP PLANNING -->
+            <section id="comp-view" class="view-pane">
+                <div class="flex justify-between items-end mb-8">
+                    <div><h2 class="text-3xl font-serif font-bold text-[#4a332a]">Compensation Planning</h2><p class="text-gray-500 mt-1">View salary grades and base pay.</p></div>
+                </div>
+                <div class="bg-white rounded-3xl border border-[#e8dcd5] shadow-sm overflow-x-auto">
+                    <table class="w-full text-left text-sm">
+                        <thead class="bg-[#fdf8f5] text-gray-500 border-b border-[#e8dcd5]"><tr><th class="p-6">Employee</th><th class="p-6">Role</th><th class="p-6">Salary Grade</th><th class="p-6 text-right">Base Pay</th></tr></thead>
+                        <tbody id="comp-table" class="divide-y divide-[#f0e4dd]"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- 4. PAYROLL ENGINE -->
+            <section id="payroll-view" class="view-pane">
+                <div class="flex justify-between items-end mb-8">
+                    <div><h2 class="text-3xl font-serif font-bold text-[#4a332a]">Payroll Engine</h2><p class="text-gray-500 mt-1">Generate and manage payslips.</p></div>
+                    <button onclick="document.getElementById('payroll-modal').classList.remove('hidden')" class="bg-green-600 text-white px-5 py-2.5 rounded-xl text-sm font-bold shadow-md hover:bg-green-700 flex items-center gap-2"><i data-lucide="play-circle" class="w-4 h-4"></i> Run Payroll Batch</button>
+                </div>
+                <div class="bg-white rounded-3xl border border-[#e8dcd5] shadow-sm overflow-x-auto">
+                    <table class="w-full text-left text-sm">
+                        <thead class="bg-[#fdf8f5] text-gray-500 border-b border-[#e8dcd5]"><tr><th class="p-6">Coverage Period</th><th class="p-6">Date Processed</th><th class="p-6">Total Gross</th><th class="p-6">Total Net</th><th class="p-6 text-right">Actions</th></tr></thead>
+                        <tbody id="payroll-table" class="divide-y divide-[#f0e4dd]"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- 5. BENEFITS -->
+            <section id="benefits-view" class="view-pane">
+                 <div class="flex justify-between items-end mb-8">
+                    <div><h2 class="text-3xl font-serif font-bold text-[#4a332a]">HMO & Benefits</h2><p class="text-gray-500 mt-1">Manage health insurance enrollments.</p></div>
+                    <button onclick="openBenefitModal()" class="bg-[#5c4033] text-white px-5 py-2.5 rounded-xl text-sm font-bold shadow-md hover:bg-[#4a332a] flex items-center gap-2"><i data-lucide="plus" class="w-4 h-4"></i> Enroll Employee</button>
+                 </div>
+                 
+                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+                    <div class="bg-white border border-[#e8dcd5] p-8 rounded-3xl shadow-sm relative overflow-hidden">
+                        <div class="absolute top-0 right-0 bg-[#5c4033] text-white px-4 py-1.5 rounded-bl-2xl text-xs font-bold">Plan ID: 1</div>
+                        <h3 class="text-2xl font-bold font-serif text-[#4a332a] mb-2">Gold Health HMO</h3>
+                        <p class="text-sm text-gray-500 mb-6">Provided by MaxiCare</p>
+                        <div class="flex justify-between items-center border-t border-[#f0e4dd] pt-6">
+                            <div><p class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-1">Max Coverage</p><p class="font-bold text-[#4a332a] text-lg">₱ 150,000</p></div>
+                            <div class="text-right"><p class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-1">Monthly Premium</p><p class="font-bold text-primary">₱ 1,500</p></div>
+                        </div>
+                    </div>
+                    <div class="bg-white border border-[#e8dcd5] p-8 rounded-3xl shadow-sm relative overflow-hidden">
+                        <div class="absolute top-0 right-0 bg-[#8b6b5d] text-white px-4 py-1.5 rounded-bl-2xl text-xs font-bold">Plan ID: 2</div>
+                        <h3 class="text-2xl font-bold font-serif text-[#4a332a] mb-2">Standard HMO</h3>
+                        <p class="text-sm text-gray-500 mb-6">Provided by IntelliCare</p>
+                        <div class="flex justify-between items-center border-t border-[#f0e4dd] pt-6">
+                            <div><p class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-1">Max Coverage</p><p class="font-bold text-[#4a332a] text-lg">₱ 100,000</p></div>
+                            <div class="text-right"><p class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-1">Monthly Premium</p><p class="font-bold text-primary">₱ 1,000</p></div>
+                        </div>
+                    </div>
+                 </div>
+
+                 <div class="bg-white rounded-3xl border border-[#e8dcd5] shadow-sm overflow-x-auto">
+                    <div class="p-6 border-b border-[#e8dcd5] bg-[#fdf8f5] font-bold text-[#4a332a] font-serif text-lg">Active Enrollments</div>
+                    <table class="w-full text-left text-sm">
+                        <thead class="border-b border-[#e8dcd5] text-gray-500"><tr><th class="p-6">Employee</th><th class="p-6">Enrolled Plan</th><th class="p-6">Enrollment Date</th><th class="p-6 text-right">Action</th></tr></thead>
+                        <tbody id="benefits-table" class="divide-y divide-[#f0e4dd]"></tbody>
+                    </table>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- MODALS (Data Entry) -->
+    
+    <!-- ADDED ID="emp-form" HERE TO FIX THE RESET BUG -->
+    <div id="emp-modal" class="fixed inset-0 bg-[#4a332a]/60 backdrop-blur-sm flex items-center justify-center p-4 hidden z-50">
+        <div class="bg-white rounded-3xl shadow-2xl w-full max-w-xl overflow-hidden border border-[#e8dcd5]">
+            <div class="p-6 border-b border-[#e8dcd5] bg-[#fdf8f5] flex justify-between items-center">
+                <h3 class="font-bold font-serif text-xl text-[#4a332a]" id="emp-title">Add Employee</h3>
+                <button onclick="document.getElementById('emp-modal').classList.add('hidden')"><i data-lucide="x" class="w-5 h-5 text-gray-400 hover:text-gray-700"></i></button>
+            </div>
+            <form id="emp-form" onsubmit="saveEmp(event)" class="p-8 space-y-5 text-sm">
+                <input type="hidden" id="e-id">
+                <div class="grid grid-cols-2 gap-5">
+                    <div><label class="block font-bold text-gray-700 mb-1">Full Name</label><input type="text" id="e-name" required class="w-full border border-[#e8dcd5] p-3 rounded-xl focus:border-[#5c4033] outline-none"></div>
+                    <div><label class="block font-bold text-gray-700 mb-1">Email</label><input type="email" id="e-email" required class="w-full border border-[#e8dcd5] p-3 rounded-xl focus:border-[#5c4033] outline-none"></div>
+                </div>
+                <div class="grid grid-cols-2 gap-5">
+                    <div><label class="block font-bold text-gray-700 mb-1">Role Title</label><input type="text" id="e-role" required class="w-full border border-[#e8dcd5] p-3 rounded-xl focus:border-[#5c4033] outline-none"></div>
+                    <div><label class="block font-bold text-gray-700 mb-1">Department</label><select id="e-dept" class="w-full border border-[#e8dcd5] p-3 rounded-xl"><option>Front of House</option><option>Kitchen</option><option>Beverage</option><option>Management</option></select></div>
+                </div>
+                <div class="grid grid-cols-2 gap-5">
+                    <div><label class="block font-bold text-gray-700 mb-1">Salary Grade</label><select id="e-grade" class="w-full border border-[#e8dcd5] p-3 rounded-xl"><option value="Grade 1">Grade 1 (Entry)</option><option value="Grade 2">Grade 2 (Mid)</option><option value="Grade 3">Grade 3 (Senior)</option></select></div>
+                    <div><label class="block font-bold text-gray-700 mb-1">Base Salary (₱)</label><input type="number" id="e-salary" required class="w-full border border-[#e8dcd5] p-3 rounded-xl focus:border-[#5c4033] outline-none"></div>
+                </div>
+                <div class="grid grid-cols-2 gap-5">
+                    <div><label class="block font-bold text-gray-700 mb-1">Hire Date</label><input type="date" id="e-hire" required class="w-full border border-[#e8dcd5] p-3 rounded-xl"></div>
+                    <div id="e-status-wrap" class="hidden"><label class="block font-bold text-gray-700 mb-1">Status</label><select id="e-status" class="w-full border border-[#e8dcd5] p-3 rounded-xl"><option>Active</option><option>Terminated</option><option>Suspended</option></select></div>
+                </div>
+                <div class="pt-4"><button type="submit" class="w-full bg-[#5c4033] text-white py-3.5 rounded-xl font-bold hover:bg-[#4a332a] shadow-md transition-colors">Save Record</button></div>
+            </form>
+        </div>
+    </div>
+
+    <div id="enroll-modal" class="fixed inset-0 bg-[#4a332a]/60 backdrop-blur-sm flex items-center justify-center p-4 hidden z-50">
+        <div class="bg-white rounded-3xl shadow-2xl w-full max-w-md overflow-hidden border border-[#e8dcd5]">
+            <div class="p-6 border-b border-[#e8dcd5] bg-[#fdf8f5] flex justify-between items-center"><h3 class="font-bold font-serif text-xl text-[#4a332a]">Enroll in HMO</h3><button onclick="document.getElementById('enroll-modal').classList.add('hidden')"><i data-lucide="x" class="w-5 h-5 text-gray-400"></i></button></div>
+            <form onsubmit="saveEnrollment(event)" class="p-8 space-y-5">
+                <div><label class="block font-bold text-gray-700 mb-1 text-sm">Select Employee</label><select id="ben-emp" required class="w-full border border-[#e8dcd5] p-3 rounded-xl"></select></div>
+                <div><label class="block font-bold text-gray-700 mb-1 text-sm">Select Health Plan</label><select id="ben-plan" required class="w-full border border-[#e8dcd5] p-3 rounded-xl"><option value="1">Gold Health HMO (₱1500)</option><option value="2">Standard HMO (₱1000)</option></select></div>
+                <div class="pt-4"><button type="submit" class="w-full bg-[#5c4033] text-white py-3.5 rounded-xl font-bold shadow-md">Confirm Enrollment</button></div>
+            </form>
+        </div>
+    </div>
+
+    <div id="payroll-modal" class="fixed inset-0 bg-[#4a332a]/60 backdrop-blur-sm flex items-center justify-center p-4 hidden z-50">
+        <div class="bg-white rounded-3xl shadow-2xl w-full max-w-lg overflow-hidden border border-[#e8dcd5]">
+            <div class="p-6 border-b border-[#e8dcd5] bg-[#fdf8f5] flex justify-between items-center"><h3 class="font-bold font-serif text-xl text-[#4a332a]">Execute Payroll</h3><button onclick="document.getElementById('payroll-modal').classList.add('hidden')"><i data-lucide="x" class="w-5 h-5 text-gray-400"></i></button></div>
+            <div class="p-8 space-y-5">
+                <div class="grid grid-cols-2 gap-4">
+                    <div><label class="text-xs font-bold text-gray-500 uppercase block mb-1">Period Start</label><input type="date" id="p-start" class="w-full border border-[#e8dcd5] p-3 rounded-xl"></div>
+                    <div><label class="text-xs font-bold text-gray-500 uppercase block mb-1">Period End</label><input type="date" id="p-end" class="w-full border border-[#e8dcd5] p-3 rounded-xl"></div>
+                </div>
+                <button onclick="runPayroll()" class="w-full bg-green-600 text-white font-bold py-3.5 rounded-xl hover:bg-green-700 shadow-md mt-4 flex justify-center gap-2 items-center"><i data-lucide="play" class="w-4 h-4"></i> Generate Payslips</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="run-details-modal" class="fixed inset-0 bg-[#4a332a]/60 backdrop-blur-sm flex items-center justify-center p-4 hidden z-50">
+        <div class="bg-white rounded-3xl shadow-2xl w-full max-w-4xl overflow-hidden flex flex-col max-h-[85vh] border border-[#e8dcd5]">
+            <div class="p-6 border-b border-[#e8dcd5] bg-[#fdf8f5] flex justify-between items-center shrink-0"><h3 class="font-bold font-serif text-xl text-[#4a332a]">Payslip Register</h3><button onclick="document.getElementById('run-details-modal').classList.add('hidden')"><i data-lucide="x" class="w-5 h-5 text-gray-400"></i></button></div>
+            <div class="p-0 overflow-y-auto custom-scroll flex-1">
+                <table class="w-full text-left text-sm">
+                    <thead class="bg-[#fdf8f5] border-b border-[#e8dcd5] sticky top-0"><tr><th class="p-6">Employee</th><th class="p-6">Gross Pay</th><th class="p-6 text-red-600">Total Deductions</th><th class="p-6 text-[#5c4033]">Net Take Home</th></tr></thead>
+                    <tbody id="run-details-body" class="divide-y divide-[#f0e4dd]"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let EMPLOYEES = []; let myChart = null;
+
+        document.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            const y = new Date().getFullYear(); const m = new Date().getMonth();
+            document.getElementById('p-start').value = new Date(y, m, 1).toISOString().split('T')[0];
+            document.getElementById('p-end').value = new Date(y, m, 15).toISOString().split('T')[0];
+        });
+
+        // --- TOAST & CONFIRM MODALS ---
+        function showToast(message, isError = false) {
+            const t = document.getElementById('toast-container');
+            document.getElementById('toast-msg').innerText = message;
+            document.getElementById('toast-icon').setAttribute('data-lucide', isError ? 'alert-circle' : 'check-circle');
+            t.className = `fixed bottom-6 right-6 z-[100] flex items-center gap-3 px-5 py-4 rounded-xl shadow-2xl font-bold text-sm pointer-events-none transition-all show ${isError ? 'bg-red-600 text-white' : 'bg-green-600 text-white'}`;
+            lucide.createIcons();
+            setTimeout(() => { t.classList.remove('show'); }, 3000);
+        }
+
+        let pendingConfirmAction = null;
+        function requireConfirm(title, message, actionCallback) {
+            document.getElementById('confirm-title').innerText = title;
+            document.getElementById('confirm-msg').innerText = message;
+            pendingConfirmAction = actionCallback;
+            document.getElementById('confirm-modal').classList.remove('hidden');
+        }
+        function closeConfirmModal() { document.getElementById('confirm-modal').classList.add('hidden'); pendingConfirmAction = null; }
+        document.getElementById('confirm-btn-yes').addEventListener('click', () => {
+            if(pendingConfirmAction) pendingConfirmAction();
+            closeConfirmModal();
+        });
+
+        // --- AUTH ---
+        function handleLogin(e) {
+            e.preventDefault();
+            fetch('hr4_api.php', { method: 'POST', body: JSON.stringify({ action: 'admin_login', email: document.getElementById('login-email').value, password: document.getElementById('login-pwd').value }) })
+            .then(r=>r.json()).then(d => { if(d.status === 'success') bypassLogin(d.admin.name); else { showToast(d.message, true); } }).catch(() => bypassLogin());
+        }
+        function bypassLogin(name = "Finance Admin") {
+            document.getElementById('admin-name').innerText = name;
+            document.getElementById('auth-layout').classList.add('hidden');
+            document.getElementById('app-layout').classList.remove('hidden');
+            fetchData();
+        }
+
+        // --- NAV ---
+        function switchTab(tab) {
+            document.querySelectorAll('.view-pane').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+            document.getElementById(`${tab}-view`).classList.add('active');
+            document.getElementById(`tab-${tab}`).classList.add('active');
+            if(tab === 'hcm' || tab === 'comp') fetchEmployees();
+        }
+
+        const formatMoney = (n) => new Intl.NumberFormat('en-PH', {style:'currency', currency:'PHP'}).format(n);
+
+        // --- DATA FETCHERS ---
+        function fetchData() {
+            fetch('hr4_api.php', { method: 'POST', body: JSON.stringify({ action: 'get_analytics' }) }).then(r=>r.json()).then(d => {
+                if(d.status === 'success') {
+                    document.getElementById('a-headcount').innerText = d.data.headcount;
+                    document.getElementById('a-avg').innerText = formatMoney(d.data.avg_salary);
+                    document.getElementById('a-cost').innerText = formatMoney(d.data.estimated_cost);
+                    if(myChart) myChart.destroy();
+                    myChart = new Chart(document.getElementById('deptChart').getContext('2d'), {
+                        type: 'doughnut', data: { labels: d.data.dept_data.map(x=>x.label), datasets: [{ data: d.data.dept_data.map(x=>x.value), backgroundColor: ['#5c4033', '#8b6b5d', '#cda896', '#f5e6de'], borderWidth:0 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'right' } }, cutout: '70%' }
+                    });
+                }
+            });
+            fetchEmployees(); fetchPayrollRuns(); fetchBenefits();
+        }
+
+        // --- HCM CRUD ---
+        function fetchEmployees() {
+            fetch('hr4_api.php', { method: 'POST', body: JSON.stringify({ action: 'get_employees' }) }).then(r=>r.json()).then(d => {
+                if(d.status === 'success') {
+                    EMPLOYEES = d.data;
+                    document.getElementById('hcm-table').innerHTML = EMPLOYEES.map(e => `
+                        <tr class="hover:bg-[#fdf8f5] transition-colors"><td class="p-6 font-bold text-[#4a332a]">${e.full_name}<br><span class="text-xs font-normal text-gray-500">${e.email}</span></td><td class="p-6 text-gray-600">${e.department}</td><td class="p-6"><span class="${e.status==='Active'?'text-green-700 bg-green-50':'text-red-700 bg-red-50'} px-3 py-1 text-xs rounded-full font-bold">${e.status}</span></td><td class="p-6 text-right whitespace-nowrap"><button onclick="editEmp(${e.id})" class="text-[#5c4033] hover:bg-[#e8dcd5] px-3 py-1.5 rounded-lg text-sm font-bold mr-2 border border-[#e8dcd5]">Edit</button><button onclick="deleteEmp(${e.id})" class="text-red-600 hover:bg-red-100 px-3 py-1.5 rounded-lg text-sm font-bold bg-red-50 border border-red-100">Delete</button></td></tr>
+                    `).join('');
+                    document.getElementById('comp-table').innerHTML = EMPLOYEES.filter(e=>e.status==='Active').map(e => `<tr class="hover:bg-[#fdf8f5] transition-colors"><td class="p-6 font-bold text-[#4a332a]">${e.full_name}</td><td class="p-6 text-gray-600">${e.role}</td><td class="p-6"><span class="bg-[#fdf8f5] border border-[#e8dcd5] px-3 py-1 rounded-lg text-xs font-bold text-[#5c4033]">${e.salary_grade}</span></td><td class="p-6 text-right font-mono font-bold text-[#5c4033] text-lg">${formatMoney(e.base_salary)}</td></tr>`).join('');
+                }
+            });
+        }
+        function openEmpModal() { document.getElementById('emp-form').reset(); document.getElementById('e-id').value=''; document.getElementById('e-hire').disabled=false; document.getElementById('e-status-wrap').classList.add('hidden'); document.getElementById('emp-title').innerText="Add Employee"; document.getElementById('emp-modal').classList.remove('hidden'); }
+        function editEmp(id) { const e = EMPLOYEES.find(x=>x.id==id); if(!e) return; document.getElementById('e-id').value=e.id; document.getElementById('e-name').value=e.full_name; document.getElementById('e-email').value=e.email; document.getElementById('e-role').value=e.role; document.getElementById('e-dept').value=e.department; document.getElementById('e-grade').value=e.salary_grade; document.getElementById('e-salary').value=e.base_salary; document.getElementById('e-hire').value=e.hire_date; document.getElementById('e-hire').disabled=true; document.getElementById('e-status').value=e.status; document.getElementById('e-status-wrap').classList.remove('hidden'); document.getElementById('emp-title').innerText="Edit Details"; document.getElementById('emp-modal').classList.remove('hidden'); }
+        function saveEmp(e) { 
+            e.preventDefault(); 
+            const payload = { action: 'save_employee', id: document.getElementById('e-id').value, full_name: document.getElementById('e-name').value, email: document.getElementById('e-email').value, role: document.getElementById('e-role').value, department: document.getElementById('e-dept').value, salary_grade: document.getElementById('e-grade').value, base_salary: document.getElementById('e-salary').value, hire_date: document.getElementById('e-hire').value, status: document.getElementById('e-status').value }; 
+            fetch('hr4_api.php', {method:'POST', body:JSON.stringify(payload)})
+            .then(r=>r.json()).then(d => {
+                if(d.status === 'success') { document.getElementById('emp-modal').classList.add('hidden'); fetchData(); showToast("Employee Saved!"); } 
+                else { showToast(d.message, true); }
+            }).catch(()=> showToast("Server connection error.", true)); 
+        }
+        function deleteEmp(id) { requireConfirm("Delete Employee", "This removes them and their payslips permanently.", () => { fetch('hr4_api.php', {method:'POST', body:JSON.stringify({action:'delete_employee', id:id})}).then(()=>{fetchData(); showToast("Employee Deleted.");}); }); }
+
+        // --- BENEFITS CRUD ---
+        function fetchBenefits() {
+            fetch('hr4_api.php', { method: 'POST', body: JSON.stringify({ action: 'get_benefits' }) }).then(r=>r.json()).then(d => {
+                if(d.status === 'success') {
+                    document.getElementById('benefits-table').innerHTML = d.data.map(b => `<tr class="hover:bg-[#fdf8f5] transition-colors"><td class="p-6 font-bold text-[#4a332a]">${b.name}</td><td class="p-6 text-[#5c4033] font-medium">${b.plan}</td><td class="p-6 text-gray-500 text-sm">${b.enrollment_date}</td><td class="p-6 text-right">${b.status==='Active'?`<button onclick="cancelBenefit(${b.id})" class="text-red-600 bg-red-50 hover:bg-red-100 border border-red-100 px-3 py-1.5 rounded-lg text-xs font-bold">Cancel Plan</button>`:`<span class="text-gray-400 text-xs font-bold">Cancelled</span>`}</td></tr>`).join('');
+                }
+            });
+        }
+        function openBenefitModal() { document.getElementById('ben-emp').innerHTML = EMPLOYEES.filter(e=>e.status==='Active').map(e=>`<option value="${e.id}">${e.full_name}</option>`).join(''); document.getElementById('enroll-modal').classList.remove('hidden'); }
+        function saveEnrollment(e) { e.preventDefault(); fetch('hr4_api.php', { method: 'POST', body: JSON.stringify({ action: 'enroll_benefit', employee_id: document.getElementById('ben-emp').value, plan_id: document.getElementById('ben-plan').value }) }).then(()=>{ document.getElementById('enroll-modal').classList.add('hidden'); fetchData(); showToast("HMO Enrolled!"); }); }
+        function cancelBenefit(id) { requireConfirm("Cancel HMO", "Revoke health coverage for this employee?", () => { fetch('hr4_api.php', {method:'POST', body:JSON.stringify({action:'cancel_benefit', id:id})}).then(()=>{fetchData(); showToast("Plan Cancelled.");}); }); }
+
+        // --- PAYROLL CRUD ---
+        function fetchPayrollRuns() {
+            fetch('hr4_api.php', { method: 'POST', body: JSON.stringify({ action: 'get_payroll_runs' }) }).then(r=>r.json()).then(d => {
+                if(d.status === 'success') {
+                    document.getElementById('payroll-table').innerHTML = d.data.map(r => `<tr class="hover:bg-[#fdf8f5] transition-colors"><td class="p-6 font-bold text-[#4a332a]">${r.period_start} to ${r.period_end}</td><td class="p-6 text-gray-500">${r.run_date}</td><td class="p-6 font-mono text-gray-600">${formatMoney(r.total_gross)}</td><td class="p-6 font-mono font-bold text-[#5c4033]">${formatMoney(r.total_net)}</td><td class="p-6 text-right whitespace-nowrap"><button onclick="viewRun(${r.id})" class="text-[#5c4033] font-bold bg-[#fdf8f5] border border-[#e8dcd5] hover:bg-[#e8dcd5] px-3 py-1.5 rounded-lg text-sm mr-2">View</button><button onclick="deleteRun(${r.id})" class="text-red-600 font-bold bg-red-50 border border-red-100 hover:bg-red-100 px-3 py-1.5 rounded-lg text-sm">Delete</button></td></tr>`).join('');
+                }
+            });
+        }
+        function runPayroll() { fetch('hr4_api.php', { method: 'POST', body: JSON.stringify({ action: 'run_payroll', period_start: document.getElementById('p-start').value, period_end: document.getElementById('p-end').value }) }).then(()=>{ document.getElementById('payroll-modal').classList.add('hidden'); fetchData(); showToast("Payroll Generated!"); }); }
+        function viewRun(id) { fetch('hr4_api.php', { method: 'POST', body: JSON.stringify({ action: 'get_run_details', run_id: id }) }).then(r=>r.json()).then(d=>{ if(d.status==='success') { document.getElementById('run-details-body').innerHTML = d.data.map(p => `<tr class="hover:bg-[#fdf8f5]"><td class="p-6"><p class="font-bold text-[#4a332a]">${p.full_name}</p><p class="text-xs text-gray-500">${p.department}</p></td><td class="p-6 font-mono text-gray-600">${formatMoney(p.basic_pay)}</td><td class="p-6 font-mono text-red-500">-${formatMoney(parseFloat(p.deduction_sss)+parseFloat(p.deduction_philhealth)+parseFloat(p.deduction_pagibig)+parseFloat(p.deduction_tax)+parseFloat(p.deduction_hmo))}</td><td class="p-6 font-mono font-bold text-[#5c4033] text-lg">${formatMoney(p.net_pay)}</td></tr>`).join(''); document.getElementById('run-details-modal').classList.remove('hidden'); } }); }
+        function deleteRun(id) { requireConfirm("Delete Payroll Batch", "This deletes the batch and all its payslips.", () => { fetch('hr4_api.php', {method:'POST', body:JSON.stringify({action:'delete_payroll', id:id})}).then(()=>{fetchData(); showToast("Payroll Deleted.");}); }); }
+    </script>
+</body>
+</html>
+
+
+

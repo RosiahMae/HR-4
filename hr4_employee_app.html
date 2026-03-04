@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Employee Comp & Benefits | Gween's HR</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <!-- Chart.js for Visuals -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Inter:wght@400;500;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; background-color: #f8f6f3; color: #4a332a; -webkit-tap-highlight-color: transparent; }
+        h1, h2, h3, .font-serif { font-family: 'Playfair Display', serif; }
+        
+        .emp-view:not(.active) { display: none !important; }
+        .emp-view.active { animation: fadeIn 0.4s cubic-bezier(0.16, 1, 0.3, 1); }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* Navigation Styles */
+        .nav-btn { color: #a8a29e; transition: all 0.2s; }
+        .nav-btn.active { color: #5c4033; }
+        
+        /* Mobile Nav Specific */
+        .mobile-nav-btn.active .nav-icon { background: #fdf8f5; border-radius: 12px; padding: 4px; transform: scale(1.1); }
+        
+        /* Desktop Nav Specific */
+        .desktop-nav-btn { border-left: 4px solid transparent; }
+        .desktop-nav-btn.active { border-left-color: #f5e6de; background-color: rgba(255,255,255,0.1); color: #ffffff; }
+        .desktop-nav-btn:hover:not(.active) { background-color: rgba(255,255,255,0.05); }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #e8dcd5; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #cda896; }
+
+        /* Print Styles for PDF Generation */
+        @media print {
+            body * { visibility: hidden; }
+            #payslip-print-area, #payslip-print-area * { visibility: visible; }
+            #payslip-print-area { position: absolute; left: 0; top: 0; width: 100%; border: none !important; box-shadow: none !important; }
+            .no-print { display: none !important; }
+        }
+    </style>
+</head>
+<body class="selection:bg-[#f5e6de] selection:text-[#4a332a]">
+
+    <!-- LOGIN VIEW -->
+    <div id="login-view" class="emp-view active min-h-screen flex items-center justify-center p-4 relative overflow-hidden">
+        <!-- Decorative Background -->
+        <div class="absolute top-[-10%] left-[-10%] w-96 h-96 bg-[#e8dcd5] rounded-full mix-blend-multiply filter blur-3xl opacity-50"></div>
+        <div class="absolute bottom-[-10%] right-[-10%] w-96 h-96 bg-[#cda896] rounded-full mix-blend-multiply filter blur-3xl opacity-50"></div>
+
+        <div class="bg-white p-8 md:p-10 rounded-3xl shadow-2xl w-full max-w-md border border-[#e8dcd5] relative z-10 flex flex-col">
+            <div class="bg-gradient-to-br from-[#5c4033] to-[#3a2720] w-20 h-20 rounded-2xl flex items-center justify-center text-white mb-6 mx-auto shadow-lg transform -rotate-3"><i data-lucide="wallet" class="w-10 h-10"></i></div>
+            <h2 class="text-3xl font-serif font-bold text-center text-[#4a332a] mb-2">My Finance</h2>
+            <p class="text-center text-gray-500 text-sm mb-8">Secure portal for payslips and benefits</p>
+            
+            <div id="login-error" class="hidden bg-red-50 text-red-600 p-3 rounded-xl text-sm font-bold text-center mb-6 border border-red-100"></div>
+            
+            <form onsubmit="handleLogin(event)" class="space-y-4">
+                <div><label class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1">Full Name</label><input type="text" id="emp-name" placeholder="e.g. Erica Ylagan" required class="w-full border border-[#e8dcd5] p-3.5 rounded-xl focus:border-[#5c4033] focus:ring-1 focus:ring-[#5c4033] outline-none transition-all"></div>
+                <div><label class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1">Email Address</label><input type="email" id="emp-email" placeholder="erica.y@example.com" required class="w-full border border-[#e8dcd5] p-3.5 rounded-xl focus:border-[#5c4033] focus:ring-1 focus:ring-[#5c4033] outline-none transition-all"></div>
+                <button type="submit" id="btn-login" class="w-full bg-[#5c4033] text-white py-4 rounded-xl font-bold hover:bg-[#4a332a] shadow-md mt-4 transition-all flex justify-center items-center gap-2">Access Portal <i data-lucide="arrow-right" class="w-4 h-4"></i></button>
+            </form>
+        </div>
+    </div>
+
+    <!-- MAIN APP SHELL -->
+    <div id="app-layout" class="hidden h-screen flex flex-col md:flex-row overflow-hidden bg-[#f8f6f3]">
+        
+        <!-- DESKTOP SIDEBAR (Hidden on mobile) -->
+        <aside class="hidden md:flex w-64 bg-[#4a332a] text-white flex-col shadow-2xl z-20 shrink-0">
+            <div class="h-20 flex items-center px-6 border-b border-[#5c4033] gap-3">
+                <div class="bg-[#fdf8f5] text-[#5c4033] p-2 rounded-lg"><i data-lucide="coffee" class="w-5 h-5"></i></div>
+                <span class="font-bold font-serif text-lg tracking-wide">Gween's <span class="text-[#cda896] font-sans text-sm">HR</span></span>
+            </div>
+            
+            <div class="p-6 border-b border-[#5c4033]">
+                <div class="flex items-center gap-3">
+                    <div class="w-12 h-12 bg-gradient-to-br from-[#cda896] to-[#8b6b5d] rounded-full flex items-center justify-center font-bold text-lg shadow-inner" id="d-avatar">E</div>
+                    <div class="overflow-hidden">
+                        <p class="font-bold truncate text-sm" id="d-name">Employee</p>
+                        <p class="text-xs text-[#cda896] truncate" id="d-role">Role</p>
+                    </div>
+                </div>
+            </div>
+
+            <nav class="flex-1 py-6 flex flex-col gap-2">
+                <button onclick="switchTab('home')" id="d-nav-home" class="nav-btn desktop-nav-btn active flex items-center gap-3 px-6 py-3 w-full text-left font-medium"><i data-lucide="layout-dashboard" class="w-5 h-5"></i> Dashboard</button>
+                <button onclick="switchTab('payslips')" id="d-nav-payslips" class="nav-btn desktop-nav-btn flex items-center gap-3 px-6 py-3 w-full text-left font-medium"><i data-lucide="receipt" class="w-5 h-5"></i> My Payslips</button>
+                <button onclick="switchTab('benefits')" id="d-nav-benefits" class="nav-btn desktop-nav-btn flex items-center gap-3 px-6 py-3 w-full text-left font-medium"><i data-lucide="shield-plus" class="w-5 h-5"></i> Benefits & Perks</button>
+            </nav>
+
+            <div class="p-6 border-t border-[#5c4033]">
+                <button onclick="location.reload()" class="flex items-center gap-3 text-[#cda896] hover:text-white transition-colors w-full text-left font-medium text-sm"><i data-lucide="log-out" class="w-5 h-5"></i> Secure Logout</button>
+            </div>
+        </aside>
+
+        <!-- MAIN CONTENT AREA -->
+        <div class="flex-1 flex flex-col h-full relative">
+            
+            <!-- MOBILE TOP HEADER (Visible only on mobile) -->
+            <header class="md:hidden bg-white border-b border-[#e8dcd5] p-4 flex justify-between items-center sticky top-0 z-30 shadow-sm shrink-0">
+                <h1 class="font-bold font-serif text-lg text-[#5c4033] flex items-center gap-2"><i data-lucide="coffee"></i> Gween's HR</h1>
+                <button onclick="location.reload()" class="w-8 h-8 bg-[#fdf8f5] text-[#5c4033] rounded-full flex items-center justify-center font-bold text-sm shadow-sm" id="m-avatar">E</button>
+            </header>
+
+            <!-- SCROLLABLE VIEWS -->
+            <main class="flex-1 overflow-y-auto p-4 md:p-8 pb-24 md:pb-8 custom-scroll">
+                <div class="max-w-5xl mx-auto w-full">
+                    
+                    <!-- HOME / DASHBOARD VIEW -->
+                    <section id="home-view" class="emp-view active space-y-6 md:space-y-8">
+                        
+                        <!-- Welcome Banner -->
+                        <div class="bg-gradient-to-r from-[#5c4033] to-[#8b6b5d] text-white p-6 md:p-8 rounded-3xl shadow-lg relative overflow-hidden">
+                            <i data-lucide="sparkles" class="absolute -right-4 -top-4 w-32 h-32 opacity-10 transform rotate-12"></i>
+                            <div class="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+                                <div>
+                                    <p class="text-[#e8dcd5] text-sm md:text-base font-medium uppercase tracking-widest mb-1">Welcome Back</p>
+                                    <h2 class="text-3xl md:text-4xl font-serif font-bold mb-4" id="welcome-name">Employee</h2>
+                                    <span class="bg-white/20 text-xs md:text-sm px-3 py-1.5 rounded-lg border border-white/10 backdrop-blur-sm shadow-sm" id="welcome-dept">Department</span>
+                                </div>
+                                <!-- Countdown Widget -->
+                                <div class="bg-black/20 p-4 rounded-2xl border border-white/10 backdrop-blur-md text-center min-w-[120px]">
+                                    <p class="text-xs text-[#e8dcd5] uppercase font-bold tracking-wider mb-1">Next Payday In</p>
+                                    <div class="flex items-end justify-center gap-1">
+                                        <span class="text-4xl font-bold font-mono leading-none" id="countdown-days">--</span>
+                                        <span class="text-sm font-medium mb-1">Days</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Quick Stats Grid -->
+                        <div class="grid grid-cols-2 gap-4 md:gap-6">
+                            <div class="bg-white border border-[#e8dcd5] p-5 md:p-6 rounded-3xl shadow-sm flex flex-col justify-center transform transition-transform hover:scale-[1.02]">
+                                <div class="bg-green-50 text-green-600 w-10 h-10 rounded-xl flex items-center justify-center mb-3"><i data-lucide="piggy-bank" class="w-5 h-5"></i></div>
+                                <p class="text-xs md:text-sm font-bold text-gray-400 uppercase tracking-wider mb-1">YTD Net Take Home</p>
+                                <h3 class="text-xl md:text-2xl font-bold text-[#4a332a] font-mono" id="ytd-net">₱0.00</h3>
+                            </div>
+                            <div class="bg-white border border-[#e8dcd5] p-5 md:p-6 rounded-3xl shadow-sm flex flex-col justify-center transform transition-transform hover:scale-[1.02]">
+                                <div class="bg-blue-50 text-blue-600 w-10 h-10 rounded-xl flex items-center justify-center mb-3"><i data-lucide="landmark" class="w-5 h-5"></i></div>
+                                <p class="text-xs md:text-sm font-bold text-gray-400 uppercase tracking-wider mb-1">YTD Taxes & Deductions</p>
+                                <h3 class="text-xl md:text-2xl font-bold text-[#4a332a] font-mono" id="ytd-deduct">₱0.00</h3>
+                            </div>
+                        </div>
+
+                        <!-- Latest Payslip Quick View -->
+                        <div>
+                            <div class="flex items-center justify-between mb-4">
+                                <h3 class="font-bold font-serif text-xl text-[#4a332a]">Latest Payslip</h3>
+                                <button onclick="switchTab('payslips')" class="text-sm font-bold text-[#5c4033] hover:underline flex items-center gap-1">View All <i data-lucide="arrow-right" class="w-4 h-4"></i></button>
+                            </div>
+                            <div id="latest-payslip" class="bg-white border border-[#e8dcd5] p-6 rounded-3xl shadow-sm text-center text-gray-500">
+                                <i data-lucide="loader-2" class="animate-spin w-6 h-6 mx-auto mb-2"></i> Loading...
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- PAYSLIPS VIEW -->
+                    <section id="payslips-view" class="emp-view">
+                        <div class="mb-6 md:mb-8">
+                            <h2 class="text-3xl font-serif font-bold text-[#4a332a]">Payslip History</h2>
+                            <p class="text-gray-500 mt-1">Review and download your official payment records.</p>
+                        </div>
+
+                        <!-- Visual Chart for Desktop/Large screens -->
+                        <div class="bg-white border border-[#e8dcd5] p-6 rounded-3xl shadow-sm mb-8 hidden md:block">
+                            <h3 class="font-bold text-[#4a332a] mb-4">Net Income Trend (Last 6 Periods)</h3>
+                            <div class="h-64 w-full"><canvas id="payslipChart"></canvas></div>
+                        </div>
+
+                        <div class="space-y-4" id="payslips-list">
+                            <div class="text-center text-gray-500 py-10 bg-white rounded-3xl border border-[#e8dcd5] shadow-sm"><i data-lucide="loader-2" class="animate-spin w-8 h-8 mx-auto mb-2"></i> Loading data...</div>
+                        </div>
+                    </section>
+
+                    <!-- BENEFITS VIEW -->
+                    <section id="benefits-view" class="emp-view">
+                        <div class="mb-6 md:mb-8">
+                            <h2 class="text-3xl font-serif font-bold text-[#4a332a]">Benefits & Perks</h2>
+                            <p class="text-gray-500 mt-1">Your health coverage and exclusive company perks.</p>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <!-- HMO Status -->
+                            <div class="flex flex-col h-full">
+                                <h3 class="font-bold font-serif text-lg text-[#4a332a] mb-3">Health Insurance (HMO)</h3>
+                                <div id="hmo-card" class="flex-1 bg-white border border-[#e8dcd5] p-6 rounded-3xl shadow-sm">
+                                    Loading...
+                                </div>
+                            </div>
+
+                            <!-- Statutory -->
+                            <div class="flex flex-col h-full">
+                                <h3 class="font-bold font-serif text-lg text-[#4a332a] mb-3">Statutory Contributions</h3>
+                                <div class="flex-1 bg-white border border-[#e8dcd5] rounded-3xl shadow-sm p-6 space-y-4">
+                                    <div class="flex items-center gap-4">
+                                        <div class="bg-[#fdf8f5] text-[#5c4033] p-3 rounded-xl"><i data-lucide="building-2" class="w-5 h-5"></i></div>
+                                        <div><p class="font-bold text-[#4a332a]">Social Security System</p><p class="text-xs text-green-600 font-bold">Active Deduction</p></div>
+                                    </div>
+                                    <div class="border-t border-[#f0e4dd]"></div>
+                                    <div class="flex items-center gap-4">
+                                        <div class="bg-[#fdf8f5] text-[#5c4033] p-3 rounded-xl"><i data-lucide="heart-pulse" class="w-5 h-5"></i></div>
+                                        <div><p class="font-bold text-[#4a332a]">PhilHealth</p><p class="text-xs text-green-600 font-bold">Active Deduction</p></div>
+                                    </div>
+                                    <div class="border-t border-[#f0e4dd]"></div>
+                                    <div class="flex items-center gap-4">
+                                        <div class="bg-[#fdf8f5] text-[#5c4033] p-3 rounded-xl"><i data-lucide="home" class="w-5 h-5"></i></div>
+                                        <div><p class="font-bold text-[#4a332a]">Pag-IBIG Fund</p><p class="text-xs text-green-600 font-bold">Active Deduction</p></div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Company Perks (UI Only) -->
+                            <div class="md:col-span-2 mt-4">
+                                <h3 class="font-bold font-serif text-lg text-[#4a332a] mb-3">Gween's Employee Perks</h3>
+                                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                    <div class="bg-[#fdf8f5] border border-[#e8dcd5] p-5 rounded-2xl flex items-start gap-4 transition-transform hover:scale-[1.02]">
+                                        <i data-lucide="coffee" class="text-[#5c4033] mt-1"></i>
+                                        <div><h4 class="font-bold text-[#4a332a] text-sm">Free Shift Coffee</h4><p class="text-xs text-gray-500 mt-1">1 free standard beverage per worked shift.</p></div>
+                                    </div>
+                                    <div class="bg-[#fdf8f5] border border-[#e8dcd5] p-5 rounded-2xl flex items-start gap-4 transition-transform hover:scale-[1.02]">
+                                        <i data-lucide="croissant" class="text-[#5c4033] mt-1"></i>
+                                        <div><h4 class="font-bold text-[#4a332a] text-sm">30% Food Discount</h4><p class="text-xs text-gray-500 mt-1">Valid on all pastries and cakes for personal use.</p></div>
+                                    </div>
+                                    <div class="bg-[#fdf8f5] border border-[#e8dcd5] p-5 rounded-2xl flex items-start gap-4 transition-transform hover:scale-[1.02]">
+                                        <i data-lucide="cake" class="text-[#5c4033] mt-1"></i>
+                                        <div><h4 class="font-bold text-[#4a332a] text-sm">Birthday Bonus</h4><p class="text-xs text-gray-500 mt-1">Free whole cake and a ₱500 bonus on your birthday month.</p></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                </div>
+            </main>
+
+            <!-- MOBILE BOTTOM NAV (Hidden on Desktop) -->
+            <nav class="md:hidden bg-white border-t border-[#e8dcd5] fixed bottom-0 w-full z-40 pb-safe shadow-[0_-4px_20px_rgba(0,0,0,0.05)]">
+                <div class="flex justify-around items-center p-2 max-w-lg mx-auto">
+                    <button onclick="switchTab('home')" id="m-nav-home" class="nav-btn mobile-nav-btn active flex flex-col items-center p-2 w-20 gap-1"><div class="nav-icon transition-all"><i data-lucide="layout-dashboard" class="w-5 h-5"></i></div><span class="text-[10px] font-bold">Home</span></button>
+                    <button onclick="switchTab('payslips')" id="m-nav-payslips" class="nav-btn mobile-nav-btn flex flex-col items-center p-2 w-20 gap-1"><div class="nav-icon transition-all"><i data-lucide="receipt" class="w-5 h-5"></i></div><span class="text-[10px] font-bold">Payslips</span></button>
+                    <button onclick="switchTab('benefits')" id="m-nav-benefits" class="nav-btn mobile-nav-btn flex flex-col items-center p-2 w-20 gap-1"><div class="nav-icon transition-all"><i data-lucide="shield-plus" class="w-5 h-5"></i></div><span class="text-[10px] font-bold">Benefits</span></button>
+                </div>
+            </nav>
+        </div>
+    </div>
+
+    <!-- PAYSLIP MODAL (Also serves as Print Area) -->
+    <div id="payslip-modal" class="fixed inset-0 bg-[#4a332a]/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4 md:p-8">
+        <div class="bg-white rounded-3xl shadow-2xl w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh]" id="payslip-print-area">
+            
+            <div class="p-5 md:p-6 border-b border-[#e8dcd5] bg-[#fdf8f5] flex justify-between items-center no-print shrink-0">
+                <h2 class="text-lg font-bold font-serif text-[#4a332a] flex items-center gap-2"><i data-lucide="file-check-2" class="text-[#5c4033]"></i> Document Preview</h2>
+                <button onclick="closePayslipModal()" class="text-gray-400 hover:text-gray-700 bg-white rounded-full p-1 shadow-sm"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+
+            <!-- Actual Print Content -->
+            <div class="p-6 md:p-8 bg-white overflow-y-auto custom-scroll" id="payslip-modal-content"></div>
+
+            <div class="p-4 md:p-5 border-t border-[#e8dcd5] bg-gray-50 flex gap-3 no-print shrink-0">
+                <button onclick="closePayslipModal()" class="flex-1 py-3 font-bold text-gray-600 hover:bg-gray-200 rounded-xl transition-colors border border-gray-200">Cancel</button>
+                <button onclick="window.print()" class="flex-1 bg-[#5c4033] text-white font-bold py-3 rounded-xl hover:bg-[#4a332a] shadow-md flex items-center justify-center gap-2 transition-transform active:scale-95"><i data-lucide="printer" class="w-4 h-4"></i> Save / Print PDF</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let CURRENT_EMP = null; 
+        let MY_PAYSLIPS = [];
+        let psChart = null;
+
+        document.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            calculateCountdown();
+            setInterval(calculateCountdown, 1000 * 60 * 60); // Update every hour
+        });
+
+        const formatMoney = (n) => new Intl.NumberFormat('en-PH', {style:'currency', currency:'PHP'}).format(n);
+
+        // --- DYNAMIC COUNTDOWN WIDGET ---
+        function calculateCountdown() {
+            const today = new Date();
+            const year = today.getFullYear();
+            const month = today.getMonth();
+            const date = today.getDate();
+            
+            let nextDate;
+            if (date < 15) {
+                nextDate = new Date(year, month, 15);
+            } else {
+                // Get last day of current month
+                nextDate = new Date(year, month + 1, 0); 
+            }
+            
+            const diffTime = Math.abs(nextDate - today);
+            const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+            
+            const displayDays = diffDays === 0 ? "0" : diffDays;
+            const el = document.getElementById('countdown-days');
+            if(el) el.innerText = displayDays;
+        }
+
+        // --- AUTH ---
+        function handleLogin(e) {
+            e.preventDefault();
+            const btn = document.getElementById('btn-login'); const err = document.getElementById('login-error');
+            btn.innerHTML = `<i data-lucide="loader-2" class="animate-spin w-5 h-5"></i> Authenticating...`; lucide.createIcons();
+            err.classList.add('hidden');
+            
+            fetch('hr4_api.php', { method: 'POST', body: JSON.stringify({ action: 'employee_login', name: document.getElementById('emp-name').value, email: document.getElementById('emp-email').value }) })
+            .then(r=>r.json()).then(d => {
+                if(d.status === 'success') {
+                    CURRENT_EMP = d.employee;
+                    const initial = CURRENT_EMP.full_name.charAt(0);
+                    document.getElementById('m-avatar').innerText = initial;
+                    document.getElementById('d-avatar').innerText = initial;
+                    
+                    document.getElementById('welcome-name').innerText = CURRENT_EMP.full_name;
+                    document.getElementById('welcome-dept').innerText = CURRENT_EMP.department;
+                    document.getElementById('d-name').innerText = CURRENT_EMP.full_name;
+                    document.getElementById('d-role').innerText = CURRENT_EMP.role;
+
+                    document.getElementById('login-view').classList.add('hidden');
+                    document.getElementById('app-layout').classList.remove('hidden');
+                    fetchData();
+                } else { err.innerText = d.message; err.classList.remove('hidden'); btn.innerHTML = `Access Portal <i data-lucide="arrow-right" class="w-4 h-4"></i>`; lucide.createIcons(); }
+            }).catch(() => { err.innerText = "Server connection error."; err.classList.remove('hidden'); btn.innerHTML = `Access Portal`; });
+        }
+
+        // --- NAV ---
+        function switchTab(tab) {
+            document.querySelectorAll('.emp-view').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.nav-btn').forEach(btn => btn.classList.remove('active'));
+            
+            document.getElementById(`${tab}-view`).classList.add('active');
+            document.getElementById(`m-nav-${tab}`).classList.add('active');
+            document.getElementById(`d-nav-${tab}`).classList.add('active');
+            window.scrollTo(0,0);
+
+            // Re-render chart if switching to payslips to ensure correct sizing
+            if(tab === 'payslips' && MY_PAYSLIPS.length > 0) renderChart();
+        }
+
+        // --- FETCH DATA & RENDER ---
+        function fetchData() {
+            // HMO
+            fetch('hr4_api.php', { method: 'POST', body: JSON.stringify({ action: 'get_my_benefits', employee_id: CURRENT_EMP.id }) }).then(r=>r.json()).then(d => {
+                if(d.status === 'success' && d.data) {
+                    document.getElementById('hmo-card').innerHTML = `
+                        <div class="flex flex-col h-full">
+                            <div class="bg-[#fdf8f5] text-[#5c4033] p-3 rounded-xl w-fit mb-4"><i data-lucide="shield-check" class="w-6 h-6"></i></div>
+                            <h4 class="font-bold text-xl text-[#4a332a] mb-1">${d.data.plan_name}</h4>
+                            <p class="text-sm text-gray-500 mb-6">Provided by ${d.data.provider}</p>
+                            <div class="mt-auto border-t border-[#f0e4dd] pt-4 flex justify-between items-center">
+                                <div><p class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-0.5">Max Coverage</p><p class="font-bold text-[#4a332a] text-lg">${formatMoney(d.data.coverage_amount)}</p></div>
+                                <span class="bg-green-50 text-green-700 px-3 py-1 rounded-lg text-xs font-bold border border-green-100 shadow-sm">Active</span>
+                            </div>
+                        </div>`;
+                } else {
+                    document.getElementById('hmo-card').innerHTML = `<div class="text-center h-full flex flex-col justify-center items-center text-gray-400 py-10"><i data-lucide="shield-off" class="w-12 h-12 mb-3 opacity-50"></i><p class="font-medium">No HMO Plan Assigned</p><p class="text-sm mt-1">Contact HR to enroll.</p></div>`;
+                }
+                lucide.createIcons();
+            });
+
+            // Payslips
+            fetch('hr4_api.php', { method: 'POST', body: JSON.stringify({ action: 'get_my_payslips', employee_id: CURRENT_EMP.id }) }).then(r=>r.json()).then(d => {
+                if(d.status === 'success') {
+                    MY_PAYSLIPS = d.data;
+                    
+                    if(d.data.length > 0) {
+                        // Calculate YTD
+                        let ytdNet = 0; let ytdDeduct = 0;
+                        d.data.forEach(p => { 
+                            ytdNet += parseFloat(p.net_pay); 
+                            ytdDeduct += (parseFloat(p.deduction_sss) + parseFloat(p.deduction_philhealth) + parseFloat(p.deduction_pagibig) + parseFloat(p.deduction_tax) + parseFloat(p.deduction_hmo));
+                        });
+                        document.getElementById('ytd-net').innerText = formatMoney(ytdNet);
+                        document.getElementById('ytd-deduct').innerText = formatMoney(ytdDeduct);
+
+                        // Latest Payslip Card
+                        const p = d.data[0];
+                        document.getElementById('latest-payslip').innerHTML = `
+                            <div class="flex justify-between items-center text-left">
+                                <div class="flex items-center gap-4">
+                                    <div class="bg-green-50 text-green-600 p-3 rounded-xl hidden sm:block"><i data-lucide="banknote" class="w-6 h-6"></i></div>
+                                    <div><p class="font-bold text-[#4a332a] md:text-lg">${p.period_start} to ${p.period_end}</p><p class="text-xs font-mono font-bold text-[#5c4033] mt-1">${formatMoney(p.net_pay)} Net</p></div>
+                                </div>
+                                <button onclick="viewPayslip(${p.id})" class="bg-[#5c4033] text-white px-4 py-2.5 rounded-xl shadow-md font-bold text-sm hover:bg-[#4a332a] transition-transform active:scale-95 flex items-center gap-2"><i data-lucide="eye" class="w-4 h-4"></i> View</button>
+                            </div>`;
+                        
+                        // List
+                        document.getElementById('payslips-list').innerHTML = d.data.map(ps => `
+                            <div class="bg-white border border-[#e8dcd5] p-5 rounded-3xl shadow-sm flex items-center justify-between hover:bg-[#fdf8f5] transition-colors cursor-pointer group" onclick="viewPayslip(${ps.id})">
+                                <div class="flex items-center gap-4">
+                                    <div class="bg-blue-50 text-blue-600 p-3 rounded-xl group-hover:scale-110 transition-transform"><i data-lucide="file-text" class="w-5 h-5"></i></div>
+                                    <div><p class="font-bold text-[#4a332a] text-sm md:text-base">${ps.period_start} to ${ps.period_end}</p><p class="text-xs text-gray-500 mt-1">Processed: ${ps.run_date}</p></div>
+                                </div>
+                                <div class="text-right flex items-center gap-4">
+                                    <div class="hidden sm:block"><p class="text-[10px] text-gray-400 font-bold uppercase tracking-wider mb-0.5">Net Pay</p><p class="font-mono font-bold text-[#5c4033]">${formatMoney(ps.net_pay)}</p></div>
+                                    <i data-lucide="chevron-right" class="w-5 h-5 text-gray-300 group-hover:text-[#5c4033]"></i>
+                                </div>
+                            </div>
+                        `).join('');
+                        
+                        renderChart();
+                    } else {
+                        document.getElementById('payslips-list').innerHTML = `<div class="text-center bg-white border border-dashed border-[#e8dcd5] rounded-3xl p-10"><i data-lucide="folder-open" class="w-12 h-12 text-gray-300 mx-auto mb-3"></i><p class="text-gray-500 font-medium">No payslips generated yet.</p></div>`;
+                        document.getElementById('latest-payslip').innerHTML = `No recent records found.`;
+                    }
+                    lucide.createIcons();
+                }
+            });
+        }
+
+        function renderChart() {
+            const ctx = document.getElementById('payslipChart');
+            if(!ctx) return;
+            if(psChart) psChart.destroy();
+            
+            // Get up to last 6 payslips, reverse for chronological order
+            const recent = MY_PAYSLIPS.slice(0, 6).reverse();
+            
+            psChart = new Chart(ctx.getContext('2d'), {
+                type: 'bar',
+                data: {
+                    labels: recent.map(p => {
+                        const d = new Date(p.period_end);
+                        return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+                    }),
+                    datasets: [{
+                        label: 'Net Pay',
+                        data: recent.map(p => p.net_pay),
+                        backgroundColor: '#5c4033',
+                        borderRadius: 4
+                    }]
+                },
+                options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } }, plugins: { legend: { display: false } } }
+            });
+        }
+
+        // --- PAYSLIP MODAL / PRINT VIEW ---
+        function viewPayslip(id) {
+            const ps = MY_PAYSLIPS.find(p => p.id == id);
+            if(!ps) return;
+
+            document.getElementById('payslip-modal-content').innerHTML = `
+                <!-- Print Header -->
+                <div class="text-center mb-8 border-b border-gray-200 pb-6">
+                    <h3 class="font-serif font-bold text-3xl text-gray-800">Gween's Bake n Brew</h3>
+                    <p class="text-gray-500 text-sm mt-1">Official Salary Statement</p>
+                </div>
+                
+                <div class="grid grid-cols-2 gap-4 mb-8 text-sm border border-gray-200 p-4 rounded-xl bg-gray-50">
+                    <div><p class="text-xs text-gray-400 font-bold uppercase">Employee Name</p><p class="font-bold text-gray-800">${CURRENT_EMP.full_name}</p></div>
+                    <div class="text-right"><p class="text-xs text-gray-400 font-bold uppercase">Pay Period</p><p class="font-bold text-gray-800">${ps.period_start} to ${ps.period_end}</p></div>
+                    <div><p class="text-xs text-gray-400 font-bold uppercase">Department</p><p class="font-bold text-gray-800">${CURRENT_EMP.department}</p></div>
+                    <div class="text-right"><p class="text-xs text-gray-400 font-bold uppercase">Date Processed</p><p class="font-bold text-gray-800">${ps.run_date}</p></div>
+                </div>
+
+                <div class="space-y-6 text-sm text-gray-800">
+                    <!-- Earnings -->
+                    <div>
+                        <div class="flex justify-between border-b border-gray-300 pb-2 mb-3"><span class="font-bold uppercase tracking-wider text-xs">Earnings</span><span class="font-bold uppercase tracking-wider text-xs">Amount</span></div>
+                        <div class="flex justify-between"><span class="text-gray-600">Basic Salary</span><span class="font-mono font-medium">${formatMoney(ps.basic_pay)}</span></div>
+                        <div class="flex justify-between mt-2 pt-2 border-t border-gray-100 font-bold text-gray-800"><span>Gross Earnings</span><span class="font-mono">${formatMoney(ps.basic_pay)}</span></div>
+                    </div>
+                    
+                    <!-- Deductions -->
+                    <div>
+                        <div class="flex justify-between border-b border-gray-300 pb-2 mb-3 mt-6"><span class="font-bold uppercase tracking-wider text-xs">Deductions</span><span class="font-bold uppercase tracking-wider text-xs">Amount</span></div>
+                        <div class="flex justify-between mb-1.5"><span class="text-gray-600">Social Security System (SSS)</span><span class="font-mono text-gray-600">-${formatMoney(ps.deduction_sss)}</span></div>
+                        <div class="flex justify-between mb-1.5"><span class="text-gray-600">PhilHealth</span><span class="font-mono text-gray-600">-${formatMoney(ps.deduction_philhealth)}</span></div>
+                        <div class="flex justify-between mb-1.5"><span class="text-gray-600">Pag-IBIG Fund</span><span class="font-mono text-gray-600">-${formatMoney(ps.deduction_pagibig)}</span></div>
+                        <div class="flex justify-between mb-1.5"><span class="text-gray-600">HMO Premium</span><span class="font-mono text-gray-600">-${formatMoney(ps.deduction_hmo)}</span></div>
+                        <div class="flex justify-between"><span class="text-gray-600">Withholding Tax</span><span class="font-mono text-gray-600">-${formatMoney(ps.deduction_tax)}</span></div>
+                        
+                        ${(() => {
+                            const tot = parseFloat(ps.deduction_sss) + parseFloat(ps.deduction_philhealth) + parseFloat(ps.deduction_pagibig) + parseFloat(ps.deduction_tax) + parseFloat(ps.deduction_hmo);
+                            return `<div class="flex justify-between mt-2 pt-2 border-t border-gray-100 font-bold text-gray-800"><span>Total Deductions</span><span class="font-mono text-red-600">-${formatMoney(tot)}</span></div>`;
+                        })()}
+                    </div>
+
+                    <!-- Net Pay -->
+                    <div class="bg-gray-100 border border-gray-300 p-5 rounded-xl mt-8 flex justify-between items-center">
+                        <span class="font-bold uppercase tracking-wider">Net Take Home Pay</span>
+                        <span class="font-bold text-2xl text-gray-900 font-mono">${formatMoney(ps.net_pay)}</span>
+                    </div>
+                </div>
+            `;
+            document.getElementById('payslip-modal').classList.remove('hidden');
+        }
+        function closePayslipModal() { document.getElementById('payslip-modal').classList.add('hidden'); }
+    </script>
+</body>
+</html>
+
+
+
